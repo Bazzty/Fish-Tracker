@@ -72,4 +72,8 @@ def cargar_canales(ruta: str | Path) -> list[Canal]:
     doc = json.loads(Path(ruta).read_text(encoding="utf-8"))
     if doc.get("version") != VERSION:
         raise ValueError(f"Versión de canales no soportada: {doc.get('version')}")
+    if any(c.get("puntos") for c in doc["canales"]):  # tubos deformados guardados desde la interfaz
+        from tracker.gui.canal_libre import cargar_canales_libres
+
+        return cargar_canales_libres(ruta)
     return [Canal(**c) for c in doc["canales"]]
