@@ -74,7 +74,10 @@ class ContadorHisteresis:
         self.canales = {c.id: c for c in canales}
         self.fps = fps
         self.min_cuadros, self.herencia_cuadros, self.herencia_distancia = min_cuadros, herencia_cuadros, herencia_distancia
-        self.estado = {}          # (canal, id) -> {visto, armado, contado, cuadro, cx, cy, vx, vy, h, heredado}
+        self.estado = {}          # (canal, id) -> {visto, armado, pez, cuadro, cx, cy, vx, vy, h, heredado}
+                                  # pez = {"contado", "por"}, compartido por los IDs del mismo pez (herencia):
+                                  # si el ID original reaparece solo, no vuelve a contar; si aparece a la vez
+                                  # que su heredero, eran dos peces y se separan (_separar)
         self.n = {c.id: 0 for c in canales}
 
     def _predecesor(self, canal: str, cuadro: int, t: dict, presentes: set):
@@ -93,9 +96,27 @@ class ContadorHisteresis:
                     mejor, dist_min = clave, d
         return mejor
 
+    def _separar(self, presentes: set) -> None:
+        """Dos IDs que comparten pez y se ven en el mismo cuadro son peces distintos: la herencia fue un error.
+        Conserva el pez el ID que lo contó (o el más antiguo); los demás reciben uno nuevo, sin contar."""
+        grupos = {}
+        for clave in presentes:
+            e = self.estado.get(clave)
+            if e is not None:
+                grupos.setdefault(id(e["pez"]), []).append(clave)
+        for claves in grupos.values():
+            if len(claves) < 2:
+                continue
+            pez = self.estado[claves[0]]["pez"]
+            dueno = pez["por"] if pez["por"] in claves else min(claves, key=lambda k: self.estado[k]["inicio"])
+            for clave in claves:
+                if clave != dueno:
+                    self.estado[clave]["pez"] = {"contado": False, "por": None}
+
     def actualizar(self, cuadro: int, trayectorias: list[dict]) -> list[dict]:
         eventos = []
         presentes = {(t["canal"], t["id"]) for t in trayectorias}
+        self._separar(presentes)
         for t in trayectorias:
             canal = self.canales.get(t["canal"])
             if canal is None:
@@ -103,12 +124,13 @@ class ContadorHisteresis:
             clave = (t["canal"], t["id"])
             e = self.estado.get(clave)
             if e is None:  # ID nuevo: hereda del que continúa, si lo hay
-                e = dict(visto=0, armado=False, contado=False, heredado=False, vx=0.0, vy=0.0)
+                e = dict(visto=0, armado=False, pez={"contado": False, "por": None}, heredado=False, vx=0.0, vy=0.0)
                 previo = self._predecesor(canal.id, cuadro, t, presentes)
                 if previo:
                     p = self.estado[previo]
                     p["heredado"] = True
-                    e.update(visto=p["visto"], armado=p["armado"], contado=p["contado"], vx=p["vx"], vy=p["vy"])
+                    e.update(visto=p["visto"], armado=p["armado"], pez=p["pez"], vx=p["vx"], vy=p["vy"])
+                e["inicio"] = cuadro
                 self.estado[clave] = e
             elif cuadro > e["cuadro"]:  # velocidad entre las dos últimas apariciones
                 dt = cuadro - e["cuadro"]
@@ -116,9 +138,9 @@ class ContadorHisteresis:
             e.update(visto=e["visto"] + 1, cuadro=cuadro, cx=t["cx"], cy=t["cy"], h=max(t["y2"] - t["y1"], 1.0))
             if t["cy"] < canal.y_linea(canal.linea_a):
                 e["armado"] = True
-            if (e["armado"] and not e["contado"] and t["cy"] >= canal.y_linea(canal.linea_b)
+            if (e["armado"] and not e["pez"]["contado"] and t["cy"] >= canal.y_linea(canal.linea_b)
                     and e["visto"] >= self.min_cuadros):
-                e["contado"] = True
+                e["pez"].update(contado=True, por=clave)
                 self.n[canal.id] += 1
                 eventos.append(dict(canal=canal.id, id=t["id"], cuadro=cuadro,
                                     tiempo_s=round(cuadro / self.fps, 4), conteo=self.n[canal.id]))
