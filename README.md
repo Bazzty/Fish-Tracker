@@ -3,6 +3,8 @@
 Sistema que detecta, sigue y cuenta salmones en video.
 USS-ICIFH001 · Inteligencia Artificial · Lab 15 (base) y Solemne 3 (Tracker, cliente Duotek).
 
+**Integrantes:** Bastian Contreras, Angelo Vargas y Alonso Cardenas.
+
 Aplicación de escritorio que, a partir de un video, permite marcar los tubos (canales) y contar los salmones que pasan por cada uno sin contar dos veces el mismo pez. Los resultados se intercambian con el Validador mediante un [formato común](docs/formato_comun.md).
 
 **Contenido:** [Inicio rápido](#inicio-rápido) · [Estructura](#estructura-del-repositorio) · [Interfaz](#interfaz) · [Tracker](#tracker) · [Entrenamiento](#entrenamiento-del-detector) · [Scripts](#scripts) · [Resultados](#resultados) · [Métricas y archivos de salida](#métricas-y-archivos-de-salida) · [Reproducibilidad](#reproducibilidad)
